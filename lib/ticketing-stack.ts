@@ -30,6 +30,7 @@ export class TicketingStack extends cdk.Stack {
       partitionKey: { name: "orderId", type: dynamodb.AttributeType.NUMBER },
       removalPolicy: cdk.RemovalPolicy.DESTROY,
       tableName: "Orders",
+      stream: dynamodb.StreamViewType.NEW_IMAGE,
     });
 
     new custom.AwsCustomResource(this, "eventsddbInitData", {
@@ -106,6 +107,7 @@ export class TicketingStack extends cdk.Stack {
       memorySize: 128,
       environment: {
         REGION: "eu-west-1",
+        TABLE_NAME: eventsTable.tableName,
       },
     });
 
@@ -135,10 +137,17 @@ export class TicketingStack extends cdk.Stack {
       new events.SqsEventSource(ordersQueue, {batchSize: 5})
     )
 
+    lambdaD.addEventSource(
+      new events.DynamoEventSource(ordersTable, {
+        startingPosition: lambda.StartingPosition.LATEST
+      })
+    );
+
     // Permissions
 
     eventsTable.grantReadWriteData(lambdaA);
     ordersTable.grantWriteData(lambdaC);
+    eventsTable.grantWriteData(lambdaD);
 
     // Output
 
