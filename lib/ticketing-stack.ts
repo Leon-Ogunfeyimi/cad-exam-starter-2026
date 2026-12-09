@@ -95,6 +95,7 @@ export class TicketingStack extends cdk.Stack {
       memorySize: 128,
       environment: {
         REGION: "eu-west-1",
+        TABLE_NAME: ordersTable.tableName,
       },
     });
 
@@ -120,9 +121,24 @@ export class TicketingStack extends cdk.Stack {
       })
     );
 
+    ticketingTopic.addSubscription(
+      new subs.SqsSubscription(ordersQueue, {
+        filterPolicyWithMessageBody: {
+          orderId: sns.FilterOrPolicy.filter(
+            sns.SubscriptionFilter.existsFilter()
+          ),
+        },
+      })
+    );
+
+    lambdaC.addEventSource(
+      new events.SqsEventSource(ordersQueue, {batchSize: 5})
+    )
+
     // Permissions
 
     eventsTable.grantReadWriteData(lambdaA);
+    ordersTable.grantWriteData(lambdaC);
 
     // Output
 
